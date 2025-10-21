@@ -320,6 +320,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.*;
 import com.google.cloud.translate.v3.*;
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.api.gax.core.FixedCredentialsProvider;
 import java.util.*;
 
 import Model.Language;
@@ -330,7 +331,9 @@ public class TranslateServlet extends HttpServlet {
     private static final String API_KEY = "AIzaSyB3x5o9vKqXUhPRW8cE22KMMiC1QbtOqUs"; // dùng cho v2
     private static final String PROJECT_ID = "youtube-data-project-475005";
     private static final String GLOSSARY_ID = "glossary-en-vi";
-    private static final String SERVICE_ACCOUNT_PATH = "C:/Users/Admin/Downloads/youtube-data-project-475005-f3a499d302a0.json";
+    // Prefer Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS env or ADC),
+    // fall back to the mounted file inside the container.
+    private static final String SERVICE_ACCOUNT_PATH = "/secrets/service.json";
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -406,9 +409,25 @@ public class TranslateServlet extends HttpServlet {
 
     // -------------------- V3 + Glossary --------------------
     private String translateWithV3Glossary(String text, String sourceLang, String targetLang) throws IOException {
-        GoogleCredentials credentials = GoogleCredentials.fromStream(new FileInputStream(SERVICE_ACCOUNT_PATH));
+        // Try to use Application Default Credentials first (honors GOOGLE_APPLICATION_CREDENTIALS env var)
+        final GoogleCredentials creds;
+        GoogleCredentials tmpCreds = null;
+        try {
+            tmpCreds = GoogleCredentials.getApplicationDefault();
+            System.out.println("DEBUG V3: Using Application Default Credentials");
+        } catch (IOException e) {
+            // Fallback: try to load service account from mounted path
+            String fallbackPath = System.getenv("GOOGLE_APPLICATION_CREDENTIALS");
+            if (fallbackPath == null || fallbackPath.isEmpty()) {
+                fallbackPath = SERVICE_ACCOUNT_PATH;
+            }
+            System.out.println("DEBUG V3: Falling back to service account file: " + fallbackPath);
+            tmpCreds = GoogleCredentials.fromStream(new FileInputStream(fallbackPath));
+        }
+        creds = tmpCreds;
+
         TranslationServiceSettings settings = TranslationServiceSettings.newBuilder()
-                .setCredentialsProvider(() -> credentials)
+                .setCredentialsProvider(FixedCredentialsProvider.create(creds))
                 .build();
 
         try (TranslationServiceClient client = TranslationServiceClient.create(settings)) {
