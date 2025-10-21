@@ -15,7 +15,78 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
 <body>
-    <div class="container">
+    <div class="container" style="position: relative;">
+
+        <%
+                // ---!!! QUAN TRỌNG !!!---
+                // Giả sử bạn lưu tên người dùng trong session với key là "username"
+                // Nếu key của bạn là "user" hay "account", hãy sửa lại dòng dưới
+                String username = (String) session.getAttribute("user");
+
+                // Nếu có username (đã đăng nhập)
+                if (username != null && !username.isEmpty()) {
+            %>
+                    <div style="
+                        position: absolute;
+                        top: 30px;
+                        right: 30px;
+                        z-index: 100;
+                        display: flex;
+                        align-items: center;
+                        gap: 15px;
+                    ">
+                        <span style="
+                            color: white;
+                            background: rgba(255, 255, 255, 0.1);
+                            border: 1px solid rgba(255, 255, 0.2);
+                            padding: 10px 18px;
+                            border-radius: 10px;
+                            font-weight: 600;
+                            backdrop-filter: blur(5px);
+                        ">
+                            👋 Chào, <%= username %>
+                        </span>
+
+                        <a href="logout" style="
+                            text-decoration: none;
+                            color: white;
+                            background: rgba(247, 37, 133, 0.5); /* Màu đỏ/hồng cho logout */
+                            border: 1px solid rgba(247, 37, 133, 0.7);
+                            padding: 10px 18px;
+                            border-radius: 10px;
+                            font-weight: 600;
+                            backdrop-filter: blur(5px);
+                            transition: all 0.2s ease;
+                        " onmouseover="this.style.background='rgba(247, 37, 133, 0.8)'"
+                          onmouseout="this.style.background='rgba(247, 37, 133, 0.5)'">
+                            Đăng xuất
+                        </a>
+                    </div>
+            <%
+                // Nếu CHƯA đăng nhập
+                } else {
+            %>
+                    <a href="login.jsp" style="
+                        position: absolute;
+                        top: 30px;
+                        right: 30px;
+                        text-decoration: none;
+                        color: white;
+                        background: rgba(255, 255, 255, 0.1);
+                        border: 1px solid rgba(255, 255, 0.2);
+                        padding: 10px 18px;
+                        border-radius: 10px;
+                        font-weight: 600;
+                        backdrop-filter: blur(5px);
+                        transition: all 0.2s ease;
+                        z-index: 100;
+                    " onmouseover="this.style.background='rgba(255, 255, 255, 0.2)'"
+                      onmouseout="this.style.background='rgba(255, 255, 255, 0.1)'">
+                        Đăng nhập
+                    </a>
+            <%
+                } // Đóng thẻ else
+                %>
         <div class="header">
             <h1>✨ Web Translate</h1>
             <p>Created By Trần Minh Khánh - 23133035 && Nguyễn Đức Thịnh - 23133073</p>
