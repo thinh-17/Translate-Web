@@ -8,7 +8,7 @@ services:
       # Mount local WAR so container uses latest build without rebuilding image
       - "${PWD}\\target\\TranslateGG.war:/usr/local/tomcat/webapps/ROOT.war:ro"
       # Mount service account into container; adjust host path to your file
-      - "C:\\Users\\MSI\\Downloads\\youtube-data-project-475005-f3a499d302a0.json:/secrets/service.json:ro"
+      - "C:\\Users\\MSI\\Downloads\\service.json:/secrets/service.json:ro"
       # Mount Google OAuth client secret so servlets can read client_id/client_secret
       - "C:\\Users\\MSI\\Downloads\\client_secret_27100205885-j72dfthf6jgba6ssplor6aelh2shnnqj.apps.googleusercontent.com.json:/secrets/client_secret.json:ro"
     environment:

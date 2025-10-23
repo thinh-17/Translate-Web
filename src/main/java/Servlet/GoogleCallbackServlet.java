@@ -8,41 +8,33 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.BufferedReader;
 import java.io.DataOutputStream;
-import java.io.FileReader;
+// import java.io.FileReader; // Đã xóa
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import org.json.JSONObject;
-import org.json.JSONTokener;
 
 @WebServlet("/auth/google/callback")
 public class GoogleCallbackServlet extends HttpServlet {
 
-    private static final String CLIENT_FILE = "/secrets/client_secret.json";
-    private String clientId = null;
-    private String clientSecret = null;
-    private String redirectUri = null;
+    private final String GOOGLE_OAUTH_CLIENT_ID;
+    private final String GOOGLE_OAUTH_CLIENT_SECRET;
+    private final String GOOGLE_OAUTH_REDIRECT_URI;
 
-    @Override
-    public void init() throws ServletException {
-        try (FileReader fr = new FileReader(CLIENT_FILE)) {
-            JSONObject obj = new JSONObject(new JSONTokener(fr));
-            JSONObject web = obj.optJSONObject("web");
-            if (web != null) {
-                clientId = web.optString("client_id", null);
-                clientSecret = web.optString("client_secret", null);
-                if (web.has("redirect_uris")) {
-                    Object arr = web.get("redirect_uris");
-                    if (arr instanceof org.json.JSONArray && ((org.json.JSONArray) arr).length() > 0) {
-                        redirectUri = ((org.json.JSONArray) arr).getString(0);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            // ignore
+    public GoogleCallbackServlet() {
+        GOOGLE_OAUTH_CLIENT_ID = System.getenv("GOOGLE_OAUTH_CLIENT_ID");
+        GOOGLE_OAUTH_CLIENT_SECRET = System.getenv("GOOGLE_OAUTH_CLIENT_SECRET");
+        GOOGLE_OAUTH_REDIRECT_URI = System.getenv("GOOGLE_OAUTH_REDIRECT_URI"); // Có thể là null
+
+        if (GOOGLE_OAUTH_CLIENT_ID == null || GOOGLE_OAUTH_CLIENT_ID.isEmpty()) {
+            throw new RuntimeException("LỖI CẤU HÌNH: Biến môi trường 'GOOGLE_OAUTH_CLIENT_ID' chưa được set.");
         }
+        if (GOOGLE_OAUTH_CLIENT_SECRET == null || GOOGLE_OAUTH_CLIENT_SECRET.isEmpty()) {
+            throw new RuntimeException("LỖI CẤU HÌNH: Biến môi trường 'GOOGLE_OAUTH_CLIENT_SECRET' chưa được set.");
+        }
+        System.out.println("GoogleCallbackServlet đã khởi tạo thành công (constructor).");
     }
 
     @Override
@@ -55,20 +47,15 @@ public class GoogleCallbackServlet extends HttpServlet {
             return;
         }
 
-        String client = clientId != null ? clientId : System.getenv("GOOGLE_OAUTH_CLIENT_ID");
-        String secret = clientSecret != null ? clientSecret : System.getenv("GOOGLE_OAUTH_CLIENT_SECRET");
-        String redirect = redirectUri;
+        String client = GOOGLE_OAUTH_CLIENT_ID;
+        String secret = GOOGLE_OAUTH_CLIENT_SECRET;
+
+        String redirect = GOOGLE_OAUTH_REDIRECT_URI;
         if (redirect == null) {
             String base = req.getRequestURL().toString();
             redirect = base.replaceAll("/auth/google/callback$", "/auth/google/callback");
         }
 
-        if (client == null || secret == null) {
-            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Missing OAuth client config");
-            return;
-        }
-
-        // Exchange code for tokens
         URL url = new URL("https://oauth2.googleapis.com/token");
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("POST");
@@ -87,16 +74,24 @@ public class GoogleCallbackServlet extends HttpServlet {
         }
 
         int rc = conn.getResponseCode();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+        BufferedReader reader = new BufferedReader(new InputStreamReader(
+                rc == 200 ? conn.getInputStream() : conn.getErrorStream()
+        ));
         StringBuilder sb = new StringBuilder();
         String line;
         while ((line = reader.readLine()) != null) sb.append(line);
+        reader.close();
 
         JSONObject tokenResp = new JSONObject(sb.toString());
-        String idToken = tokenResp.optString("id_token", null);
+
+        if (rc != 200) {
+            System.err.println("Lỗi khi lấy token: " + sb.toString());
+            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Lỗi khi xác thực với Google: " + tokenResp.optString("error_description", "Unknown error"));
+            return;
+        }
+
         String accessToken = tokenResp.optString("access_token", null);
 
-        // Fetch userinfo
         String email = null;
         String name = null;
         if (accessToken != null) {
@@ -107,16 +102,16 @@ public class GoogleCallbackServlet extends HttpServlet {
             BufferedReader r2 = new BufferedReader(new InputStreamReader(c2.getInputStream()));
             StringBuilder sb2 = new StringBuilder();
             while ((line = r2.readLine()) != null) sb2.append(line);
+            r2.close();
             JSONObject user = new JSONObject(sb2.toString());
             email = user.optString("email", null);
             name = user.optString("name", email);
         }
 
-        // Set session attribute and redirect to index
         HttpSession session = req.getSession();
         if (name == null) name = email != null ? email : "google-user";
         session.setAttribute("user", name);
 
-        resp.sendRedirect(req.getContextPath() + "/index.jsp");
+        resp.sendRedirect(req.getContextPath() + "/translate");
     }
 }

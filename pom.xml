@@ -34,6 +34,16 @@
             <artifactId>google-cloud-translate</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.google.cloud</groupId>
+            <artifactId>google-cloud-texttospeech</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.google.cloud</groupId>
+            <artifactId>google-cloud-firestore</artifactId>
+        </dependency>
+
         <!-- JSON xử lý kết quả -->
         <dependency>
             <groupId>org.json</groupId>
